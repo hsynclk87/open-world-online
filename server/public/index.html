@@ -63,7 +63,7 @@ for(let i=0;i<38;i++){const x=(rng(i+500)-.5)*230,z=(rng(i+800)-.5)*230;if(Math.
 addCabin(-23,-28);addCabin(31,22);
 // Winding pale gravel footpath leading through the clearing.
 const pathPts=[];for(let i=0;i<=24;i++){const z=-75+i*6.2;pathPts.push(new THREE.Vector3(Math.sin(i*.22)*10,.015,z));}
-const pathCurve=new THREE.CatmullRomCurve3(pathPts);const path=new THREE.Mesh(new THREE.TubeGeometry(pathCurve,100,2.3,8,false),stonePath);scene.add(path);
+const pathCurve=new THREE.CatmullRomCurve3(pathPts);const pathSamples=pathCurve.getPoints(120),pathPositions=[],pathIndices=[];for(let i=0;i<pathSamples.length;i++){const p=pathSamples[i],t=pathCurve.getTangent(i/pathSamples.length),nx=-t.z,nz=t.x;pathPositions.push(p.x+nx*2.2,.012,p.z+nz*2.2,p.x-nx*2.2,.012,p.z-nz*2.2);if(i<pathSamples.length-1){const a=i*2;pathIndices.push(a,a+1,a+2,a+1,a+3,a+2);}}const pathGeo=new THREE.BufferGeometry();pathGeo.setAttribute('position',new THREE.Float32BufferAttribute(pathPositions,3));pathGeo.setIndex(pathIndices);pathGeo.computeVertexNormals();const path=new THREE.Mesh(pathGeo,new THREE.MeshStandardMaterial({color:0xb3a78c,roughness:1,side:THREE.DoubleSide}));scene.add(path);
 function makePlayer(color=0x2878ff){
  const g=new THREE.Group();g.userData.isPlayer=true;
  const skin=new THREE.MeshStandardMaterial({color:0xd5a078,roughness:.88});
