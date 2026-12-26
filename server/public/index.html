@@ -140,7 +140,7 @@ const inventory=[];let carried=null,crouching=false,sitting=false,sprintHeld=fal
 const inventoryList=document.querySelector('#inventoryList'),actionHint=document.querySelector('#actionHint');
 function hint(t){actionHint.textContent=t;actionHint.style.display='block';clearTimeout(hint.timer);hint.timer=setTimeout(()=>actionHint.style.display='none',1700);}
 function refreshInventory(){inventoryList.textContent=inventory.length?inventory.join(' • '):'Boş';}
-function dropItem(){if(!carried)return;scene.attach(carried.group);carried.group.position.set(x+Math.sin(yaw),0,z+Math.cos(yaw));interactables.push(carried);carried=null;hint('Eşya bırakıldı');}
+function dropItem(){if(!carried)return;const item=carried;scene.attach(item.group);item.group.position.set(x+Math.sin(yaw),0,z+Math.cos(yaw));item.group.rotation.set(0,yaw,0);item.carried=false;inventory.splice(inventory.indexOf(item.label),1);refreshInventory();carried=null;hint('Eşya bırakıldı');}
 const others=new Map();let myId=null,socket=null,connected=false;
 const remoteCount=document.querySelector('#count'),status=document.querySelector('#status');
 function updateCount(){remoteCount.textContent=String(others.size+1)}
@@ -160,7 +160,7 @@ function interact(){
  if(carried){dropItem();return;}
  let best=null,dist=3.1;for(const item of interactables){const d=Math.hypot(item.group.position.x-x,item.group.position.z-z);if(d<dist){best=item;dist=d;}}
  if(!best){hint('Yakında eşya yok');return;}
- if(best.portable){scene.remove(best.group);inventory.push(best.label);refreshInventory();const hand=me.userData.limbs.arms[1].lower;hand.add(best.group);best.group.position.set(.05,-.38,.04);best.group.rotation.set(0,0,Math.PI/2);carried=best;hint(best.label+' alındı');}
+ if(best.portable){interactables.splice(interactables.indexOf(best),1);scene.remove(best.group);inventory.push(best.label);refreshInventory();const hand=me.userData.limbs.arms[1].lower;hand.add(best.group);best.group.position.set(.05,-.38,.04);best.group.rotation.set(0,0,Math.PI/2);carried=best;hint(best.label+' alındı');}
  else if(best.type==='bench'){sitting=!sitting;crouching=false;hint(sitting?'Oturuyorsun':'Ayağa kalktın');}
  else{best.used=!best.used;best.group.rotation.y+=Math.PI/4;hint(best.type+' ile etkileşim');}
 }
