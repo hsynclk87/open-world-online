@@ -32,10 +32,6 @@
 <div id="namebox"><b>Dünyaya katıl</b><div id="tip">Oyuncu adını seç ve çevrimiçi dünyaya gir.</div><input id="playername" maxlength="20" placeholder="Oyuncu adın" value="Gezgin"><button id="join">OYUNA KATIL</button></div>
 <script type="module">
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-const gltfLoader = new GLTFLoader();
-const MODEL = { human:'https://mint.gg/free-3d-models/download/realistic-human.glb', pine:'https://cdn.3dassets.dev/assets/38716/v1/model.glb', oak:'https://cdn.3dassets.dev/assets/38718/v1/model.glb', sapling:'https://cdn.3dassets.dev/assets/38717/v1/model.glb', rock:'https://cdn.3dassets.dev/assets/38756/v1/model.glb' };
-function loadModel(url){return new Promise((resolve,reject)=>gltfLoader.load(url,g=>resolve(g.scene),undefined,reject));}
 const root=document.querySelector('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc7e8);scene.fog=new THREE.Fog(0x8bc7e8,45,150);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
@@ -43,14 +39,31 @@ const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-pe
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdaf1ff,0x557044,2));
 const sun=new THREE.DirectionalLight(0xffffff,2);sun.position.set(-30,50,20);scene.add(sun);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshLambertMaterial({color:0x579653}));ground.rotation.x=-Math.PI/2;ground.position.y=-.08;scene.add(ground);
-const grid=new THREE.GridHelper(300,60,0x477f49,0x4e8b50);grid.position.y=-.06;scene.add(grid);
-const mat=(c)=>new THREE.MeshLambertMaterial({color:c});
-const treeTemplates=[];
-Promise.all([MODEL.pine,MODEL.oak,MODEL.sapling,MODEL.rock].map(loadModel)).then(models=>{
- models.forEach((m,i)=>{m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;if(o.material){o.material=Array.isArray(o.material)?o.material.map(x=>x.clone()):o.material.clone();}}});treeTemplates.push(m);});
- const trees=treeTemplates.slice(0,3),rocks=treeTemplates[3];for(let i=0;i<105;i++){const x=(Math.sin(i*91.7)*.5+.5)*240-120,z=(Math.cos(i*43.1)*.5+.5)*240-120;if(Math.hypot(x,z)<15)continue;const base=trees[i%trees.length].clone(true);base.position.set(x,0,z);const s=.78+Math.random()*.5;base.scale.setScalar(s);base.rotation.y=Math.random()*Math.PI*2;scene.add(base);if(i%3===0){const b=rocks.clone(true);b.position.set(x+2,0,z+1.5);b.scale.setScalar(.7+Math.random()*.8);scene.add(b);}}
-}).catch(err=>console.warn('Nature models could not load',err));
+// Procedural environment: all scenery is generated locally, no fragile external GLB downloads.
+const terrainCanvas=document.createElement('canvas');terrainCanvas.width=terrainCanvas.height=512;
+const tc=terrainCanvas.getContext('2d');tc.fillStyle='#648f4c';tc.fillRect(0,0,512,512);
+for(let i=0;i<26000;i++){const v=65+Math.random()*65;tc.fillStyle='rgba('+Math.floor(v*.72)+','+Math.floor(v)+','+Math.floor(v*.58)+','+(Math.random()*.20)+')';tc.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*4,1+Math.random()*4);}
+const terrainTex=new THREE.CanvasTexture(terrainCanvas);terrainTex.wrapS=terrainTex.wrapT=THREE.RepeatWrapping;terrainTex.repeat.set(12,12);terrainTex.colorSpace=THREE.SRGBColorSpace;
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshStandardMaterial({map:terrainTex,color:0xffffff,roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.1;scene.add(ground);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const trunkMat=mat(0x62402a),leafMats=[mat(0x285d36),mat(0x367344),mat(0x477f43)],rockMat=mat(0x777b78),bushMat=mat(0x326b39),woodMat=mat(0x805332),roofMat=mat(0x573b32),stonePath=mat(0xaaa18a);
+const rng=(n)=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
+function addTree(x,z,seed,kind=0){
+ const g=new THREE.Group();const h=3.3+rng(seed)*2.4;
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.28,h*.48,9),trunkMat);trunk.position.y=h*.24;g.add(trunk);
+ if(kind===0){for(let k=0;k<4;k++){const cone=new THREE.Mesh(new THREE.ConeGeometry(1.05-k*.16,1.65,9),leafMats[(seed+k)%3]);cone.position.y=h*.38+k*.66;g.add(cone);}}
+ else {for(let k=0;k<7;k++){const a=k*2.399,rr=.25+(k%3)*.12;const crown=new THREE.Mesh(new THREE.SphereGeometry(.82+rng(seed+k)*.24,10,8),leafMats[(seed+k)%3]);crown.position.set(Math.cos(a)*rr,h*.65+(k%3)*.48,Math.sin(a)*rr);crown.scale.y=1.12;g.add(crown);}}
+ g.position.set(x,0,z);g.rotation.y=rng(seed+2)*6.28;g.scale.setScalar(.8+rng(seed+3)*.55);scene.add(g);
+}
+function addRock(x,z,seed){const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.55+rng(seed)*.75,1),rockMat);m.position.set(x,.2+rng(seed+1)*.15,z);m.rotation.set(rng(seed+2),rng(seed+3)*6,rng(seed+4));m.scale.y=.55+rng(seed+5)*.5;scene.add(m);}
+function addBush(x,z,seed){const g=new THREE.Group();for(let j=0;j<5;j++){const b=new THREE.Mesh(new THREE.IcosahedronGeometry(.35+rng(seed+j)*.2,1),bushMat);b.position.set((rng(seed+j+9)-.5)*.8,.25+rng(seed+j+3)*.3,(rng(seed+j+19)-.5)*.8);g.add(b);}g.position.set(x,0,z);scene.add(g);}
+function addCabin(x,z){const g=new THREE.Group();const base=new THREE.Mesh(new THREE.BoxGeometry(4,2.5,3.5),woodMat);base.position.y=1.25;g.add(base);const roof=new THREE.Mesh(new THREE.ConeGeometry(3.1,1.8,4),roofMat);roof.position.set(0,3.35,0);roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.78);g.add(roof);const door=new THREE.Mesh(new THREE.BoxGeometry(.8,1.55,.08),mat(0x39271d));door.position.set(0,.78,1.79);g.add(door);for(const xx of [-1.25,1.25]){const win=new THREE.Mesh(new THREE.BoxGeometry(.65,.65,.08),mat(0x9acbd1,.35));win.position.set(xx,1.55,1.79);g.add(win);}g.position.set(x,0,z);g.rotation.y=.35;scene.add(g);}
+for(let i=0;i<145;i++){const x=(rng(i+10)-.5)*250,z=(rng(i+300)-.5)*250;if(Math.hypot(x,z)<14)continue;addTree(x,z,i+5,i%4===0?1:0);if(i%3===0)addRock(x+1.7,z+1.2,i+80);if(i%4===0)addBush(x-1.5,z+.8,i+150);}
+for(let i=0;i<38;i++){const x=(rng(i+500)-.5)*230,z=(rng(i+800)-.5)*230;if(Math.hypot(x,z)>24)addBush(x,z,i+400);}
+addCabin(-23,-28);addCabin(31,22);
+// Winding pale gravel footpath leading through the clearing.
+const pathPts=[];for(let i=0;i<=24;i++){const z=-75+i*6.2;pathPts.push(new THREE.Vector3(Math.sin(i*.22)*10,.015,z));}
+const pathCurve=new THREE.CatmullRomCurve3(pathPts);const path=new THREE.Mesh(new THREE.TubeGeometry(pathCurve,100,2.3,8,false),stonePath);scene.add(path);
 function makePlayer(color=0x2878ff){
  const g=new THREE.Group();g.userData.isPlayer=true;
  const skin=new THREE.MeshStandardMaterial({color:0xd5a078,roughness:.88});
@@ -102,8 +115,8 @@ document.querySelector('#jump').addEventListener('pointerdown',()=>{if(onGround)
 let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.05,Math.min(.8,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}});renderer.domElement.addEventListener('pointerup',()=>lookId=null);
 document.querySelector('#join').onclick=()=>{const name=document.querySelector('#playername').value.trim()||'Gezgin';document.querySelector('#namebox').style.display='none';connect(name)};
 let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
-let forward=joyY+(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
-const speed=6;const dx=(Math.sin(yaw)*(-forward)+Math.cos(yaw)*side)*speed*dt,dz=(Math.cos(yaw)*(-forward)-Math.sin(yaw)*side)*speed*dt;x+=dx;z+=dz;me.position.set(x,0,z);if(len>.05)me.rotation.y=Math.atan2(dx,dz);
+let forward=(-joyY)+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
+const speed=6;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt,dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;x+=dx;z+=dz;me.position.set(x,0,z);if(len>.05)me.rotation.y=Math.atan2(dx,dz);
 vy-=18*dt;me.position.y+=vy*dt;if(me.position.y<0){me.position.y=0;vy=0;onGround=true}
 const target=new THREE.Vector3(x+Math.sin(yaw)*-8,3.4+pitch*3,z+Math.cos(yaw)*-8);camera.position.lerp(target,.12);camera.lookAt(x,1.1,z);
 if(connected&&socket?.readyState===1&&t-lastSend>80){socket.send(JSON.stringify({type:'move',x,y:me.position.y,z}));lastSend=t}
