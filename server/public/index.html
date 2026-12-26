@@ -136,7 +136,11 @@ function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left
 stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function resetStick(){stickId=null;joyX=joyY=0;knob.style.transform='translate(0,0)'}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
 document.querySelector('#jump').addEventListener('pointerdown',()=>{if(onGround){vy=7.1;onGround=false}});
 let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.08,Math.min(.78,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}});renderer.domElement.addEventListener('pointerup',()=>lookId=null);
-document.querySelector('#join').onclick=()=>{const let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
+document.querySelector('#join').onclick=()=>{const name=document.querySelector('#playername').value.trim()||'Gezgin';document.querySelector('#namebox').style.display='none';connect(name)};
+function collides(nx,nz){for(const o of solidObstacles){const cx=Math.max(o.x-o.hx,Math.min(nx,o.x+o.hx)),cz=Math.max(o.z-o.hz,Math.min(nz,o.z+o.hz));if((nx-cx)**2+(nz-cz)**2<.48**2)return true;}return false;}
+function interact(){let best=null,dist=2.8;for(const item of interactables){const d=Math.hypot(item.group.position.x-x,item.group.position.z-z);if(d<dist){best=item;dist=d;}}if(best){best.used=!best.used;best.group.rotation.y+=Math.PI/4;status.textContent=best.used?'Eşya incelendi: '+best.type:'Çevrimiçi';}}
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)interact();});
+let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
  let forward=(-joyY)+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
  const desiredX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*5.6,desiredZ=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*5.6;
  const blend=1-Math.exp(-(len>.05?13:8)*dt);vx+=(desiredX-vx)*blend;vz+=(desiredZ-vz)*blend;
@@ -144,17 +148,10 @@ document.querySelector('#join').onclick=()=>{const let lastSend=0;function anima
  const moving=Math.hypot(vx,vz)>.18;me.position.set(x,me.position.y,z);if(moving)me.rotation.y=Math.atan2(vx,vz);
  vy-=18*dt;me.position.y+=vy*dt;if(me.position.y<0){me.position.y=0;vy=0;onGround=true}
  const speed=Math.min(1,Math.hypot(vx,vz)/5.6);walkPhase+=dt*(5+speed*8);const limbs=me.userData.limbs;if(limbs){for(let i=0;i<2;i++){const swing=Math.sin(walkPhase)*.62*speed;limbs.legs[i].upper.rotation.x=(i===0?1:-1)*swing;limbs.legs[i].lower.rotation.x=Math.max(0,-Math.sin(walkPhase+(i===0?0:Math.PI)))*.65*speed;limbs.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.72;limbs.arms[i].lower.rotation.x=-.12+Math.max(0,Math.sin(walkPhase+(i===0?0:Math.PI)))*.28*speed;}}
- me.position.y+=moving&&onGround?Math.abs(Math.sin(walkPhase*2))*.025:0;
- for(const o of others.values()){o.group.position.lerp(o.target,Math.min(1,dt*10));const remoteSpeed=o.group.position.distanceTo(o.target);const rl=o.group.userData.limbs;if(rl){rl.phase+=dt*(5+remoteSpeed*5);for(let i=0;i<2;i++){const swing=Math.sin(rl.phase)*.35;rl.legs[i].upper.rotation.x=(i===0?1:-1)*swing;rl.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.7;}}}
+ for(const o of others.values()){o.group.position.lerp(o.target,Math.min(1,dt*10));const rl=o.group.userData.limbs;if(rl){rl.phase+=dt*(5+speed*5);for(let i=0;i<2;i++){const swing=Math.sin(rl.phase)*.35*speed;rl.legs[i].upper.rotation.x=(i===0?1:-1)*swing;rl.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.7;}}}
  const target=new THREE.Vector3(x+Math.sin(yaw)*-8,3.4+pitch*3,z+Math.cos(yaw)*-8);camera.position.lerp(target,1-Math.exp(-8*dt));camera.lookAt(x,1.05+me.position.y,z);
  if(connected&&socket?.readyState===1&&t-lastSend>80){socket.send(JSON.stringify({type:'move',x,y:me.position.y,z}));lastSend=t}
  renderer.render(scene,camera)}
-owdown?-1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
-const speed=6;const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed*dt,dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed*dt;x+=dx;z+=dz;me.position.set(x,0,z);if(len>.05)me.rotation.y=Math.atan2(dx,dz);
-vy-=18*dt;me.position.y+=vy*dt;if(me.position.y<0){me.position.y=0;vy=0;onGround=true}
-const target=new THREE.Vector3(x+Math.sin(yaw)*-8,3.4+pitch*3,z+Math.cos(yaw)*-8);camera.position.lerp(target,.12);camera.lookAt(x,1.1,z);
-if(connected&&socket?.readyState===1&&t-lastSend>80){socket.send(JSON.stringify({type:'move',x,y:me.position.y,z}));lastSend=t}
-renderer.render(scene,camera)}
 requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body></html>
