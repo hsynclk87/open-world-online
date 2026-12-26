@@ -2,25 +2,25 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#101a24">
 <title>Open World Online</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101a24;color:#fff;font-family:system-ui,Arial;touch-action:none}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}html,body{margin:0;width:100%;height:100%;height:100dvh;overflow:hidden;position:fixed;inset:0;background:#101a24;color:#fff;font-family:system-ui,Arial;touch-action:none;overscroll-behavior:none}button,input{font:inherit}button{cursor:pointer}#game{width:100%;height:100%;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}
 #game{position:fixed;inset:0}canvas{display:block}
-#top{position:fixed;top:env(safe-area-inset-top,10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+#top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
 .panel{background:#101a24cc;border:1px solid #ffffff24;border-radius:12px;padding:9px 12px;backdrop-filter:blur(8px);font-size:13px}
 #status{color:#ffd166}#count{font-weight:700}
 #help{position:fixed;top:62px;left:12px;background:#101a2499;padding:7px 10px;border-radius:9px;font-size:12px;color:#dce7ef;pointer-events:none}
-#controls{position:fixed;left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom,0px));display:flex;justify-content:space-between;align-items:end;padding:0 22px;pointer-events:none}
-#stick{width:116px;height:116px;border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;position:relative;pointer-events:auto;touch-action:none}
-#knob{width:48px;height:48px;border-radius:50%;background:#eaf5ffcc;position:absolute;left:32px;top:32px;box-shadow:0 2px 10px #0008}
+#controls{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(12px,2.5vh,24px));display:flex;justify-content:space-between;align-items:end;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));pointer-events:none;z-index:5}
+#stick{width:clamp(104px,28vw,136px);height:clamp(104px,28vw,136px);border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;position:relative;pointer-events:auto;touch-action:none}
+#knob{width:46px;height:46px;border-radius:50%;background:#eaf5ffcc;position:absolute;left:32px;top:32px;box-shadow:0 2px 10px #0008}
 #actions{display:flex;align-items:center;gap:10px;pointer-events:auto}#jump{width:76px;height:76px;border:0;border-radius:50%;background:#f5b942e8;color:#1b2630;font-weight:800;font-size:14px;pointer-events:auto;touch-action:none}#use{width:64px;height:64px;border:1px solid #ffffff66;border-radius:50%;background:#277d72e8;color:white;font-weight:800;font-size:11px;pointer-events:auto;touch-action:none}
-#namebox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#101a24ee;border:1px solid #ffffff33;padding:20px;border-radius:16px;width:min(86vw,320px);text-align:center}
+#namebox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;background:#101a24ee;border:1px solid #ffffff33;padding:20px;border-radius:16px;width:min(86vw,320px);text-align:center}
 #namebox input{width:100%;padding:12px;border-radius:9px;border:1px solid #789;background:#172633;color:white;font-size:16px;margin:12px 0}
 #namebox button{padding:12px 18px;border:0;border-radius:9px;background:#55c2a3;color:#10231e;font-weight:800;width:100%}
 #tip{font-size:12px;color:#b8c7d5;line-height:1.45}
-@media(min-width:800px){#controls{opacity:.7}}
+@media(max-width:600px){.panel{padding:7px 9px;font-size:12px}#help{top:58px;max-width:calc(100vw - 24px);font-size:11px}#jump{width:70px;height:70px}#use{width:60px;height:60px}#actions{gap:8px}}@media(orientation:landscape) and (max-height:500px){#controls{bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}#stick{width:88px;height:88px}#knob{width:40px;height:40px;left:22px;top:22px}#jump{width:58px;height:58px}#use{width:52px;height:52px}#help{display:none}#namebox{padding:12px;max-height:94dvh;overflow:auto}}@media(min-width:800px){#controls{opacity:.82}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -35,10 +35,11 @@ import * as THREE from 'three';
 const root=document.querySelector('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc7e8);scene.fog=new THREE.Fog(0x8bc7e8,45,150);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
-const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;root.appendChild(renderer.domElement);
+const isMobile=matchMedia('(pointer:coarse)').matches||innerWidth<800;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',precision:'highp'});
+let renderScale=Math.min(devicePixelRatio||1,isMobile?1.8:2);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;root.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdaf1ff,0x526047,1.65));
-const sun=new THREE.DirectionalLight(0xfff1d8,2.35);sun.position.set(-30,50,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;sun.shadow.bias=-0.00025;scene.add(sun);
+const sun=new THREE.DirectionalLight(0xfff1d8,2.35);sun.position.set(-30,50,20);sun.castShadow=true;sun.shadow.mapSize.set(isMobile?1024:1536,isMobile?1024:1536);sun.shadow.camera.left=-70;sun.shadow.camera.right=70;sun.shadow.camera.top=70;sun.shadow.camera.bottom=-70;sun.shadow.bias=-0.00025;scene.add(sun);
 // Procedural environment: all scenery is generated locally, no fragile external GLB downloads.
 const terrainCanvas=document.createElement('canvas');terrainCanvas.width=terrainCanvas.height=512;
 const tc=terrainCanvas.getContext('2d');tc.fillStyle='#648f4c';tc.fillRect(0,0,512,512);
@@ -132,16 +133,16 @@ function addRemote(p){if(others.has(p.id))return;const group=makePlayer(0xe0a13a
 let x=0,z=0,vy=0,onGround=true,yaw=0,pitch=.25;let vx=0,vz=0,walkPhase=0;
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const stick=document.querySelector('#stick'),knob=document.querySelector('#knob');let stickId=null,joyX=0,joyY=0;
-function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),len=Math.min(38,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joyX=Math.cos(a)*len/38;joyY=Math.sin(a)*len/38;knob.style.transform='translate('+joyX*38+'px,'+joyY*38+'px)'}
-stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function resetStick(){stickId=null;joyX=joyY=0;knob.style.transform='translate(0,0)'}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
+function moveStick(e){const r=stick.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),radius=Math.min(42,r.width*.36),len=Math.min(radius,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joyX=Math.cos(a)*len/radius;joyY=Math.sin(a)*len/radius;knob.style.transform='translate('+joyX*radius+'px,'+joyY*radius+'px)'}
+stick.addEventListener('pointerdown',e=>{e.preventDefault();stickId=e.pointerId;stick.setPointerCapture(stickId);moveStick(e)});stick.addEventListener('pointermove',e=>{if(e.pointerId===stickId)moveStick(e)});function resetStick(){stickId=null;joyX=joyY=0;knob.style.transform='translate(0,0)'}stick.addEventListener('pointerup',resetStick);stick.addEventListener('pointercancel',resetStick);
 document.querySelector('#jump').addEventListener('pointerdown',()=>{if(onGround){vy=7.1;onGround=false}});
-let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.08,Math.min(.78,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}});renderer.domElement.addEventListener('pointerup',()=>lookId=null);
+let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.target!==renderer.domElement)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.08,Math.min(.78,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}});renderer.domElement.addEventListener('pointerup',()=>lookId=null);
 document.querySelector('#join').onclick=()=>{const name=document.querySelector('#playername').value.trim()||'Gezgin';document.querySelector('#namebox').style.display='none';connect(name)};
 function collides(nx,nz){for(const o of solidObstacles){const cx=Math.max(o.x-o.hx,Math.min(nx,o.x+o.hx)),cz=Math.max(o.z-o.hz,Math.min(nz,o.z+o.hz));if((nx-cx)**2+(nz-cz)**2<.48**2)return true;}return false;}
 function interact(){let best=null,dist=2.8;for(const item of interactables){const d=Math.hypot(item.group.position.x-x,item.group.position.z-z);if(d<dist){best=item;dist=d;}}if(best){best.used=!best.used;best.group.rotation.y+=Math.PI/4;status.textContent=best.used?'Eşya incelendi: '+best.type:'Çevrimiçi';}}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)interact();});document.querySelector('#use').addEventListener('pointerdown',interact);
 let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
- let forward=(-joyY)+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
+ const joyForward=-joyY;let forward=joyForward+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
  const desiredX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*5.6,desiredZ=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*5.6;
  const blend=1-Math.exp(-(len>.05?13:8)*dt);vx+=(desiredX-vx)*blend;vz+=(desiredZ-vz)*blend;
  const nx=x+vx*dt,nz=z+vz*dt;if(!collides(nx,z))x=nx;else vx=0;if(!collides(x,nz))z=nz;else vz=0;
@@ -151,7 +152,7 @@ let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.
  for(const o of others.values()){o.group.position.lerp(o.target,Math.min(1,dt*10));const rl=o.group.userData.limbs;if(rl){rl.phase+=dt*(5+speed*5);for(let i=0;i<2;i++){const swing=Math.sin(rl.phase)*.35*speed;rl.legs[i].upper.rotation.x=(i===0?1:-1)*swing;rl.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.7;}}}
  const target=new THREE.Vector3(x+Math.sin(yaw)*-8,3.4+pitch*3,z+Math.cos(yaw)*-8);camera.position.lerp(target,1-Math.exp(-8*dt));camera.lookAt(x,1.05+me.position.y,z);
  if(connected&&socket?.readyState===1&&t-lastSend>80){socket.send(JSON.stringify({type:'move',x,y:me.position.y,z}));lastSend=t}
- renderer.render(scene,camera)}
-requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+ renderer.render(scene,camera);adaptResolution(t)}
+let fpsFrames=0,fpsStart=performance.now();function adaptResolution(now){fpsFrames++;if(now-fpsStart>=2500){const fps=fpsFrames*1000/(now-fpsStart);if(fps<38&&renderScale>1){renderScale=Math.max(1,renderScale-.15);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false);}else if(fps>56&&renderScale<(isMobile?1.8:2)){renderScale=Math.min(isMobile?1.8:2,renderScale+.1);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false);}fpsFrames=0;fpsStart=now;}}\nrequestAnimationFrame(animate);function resizeGame(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}addEventListener('resize',resizeGame);addEventListener('orientationchange',()=>setTimeout(resizeGame,180));if(window.visualViewport)visualViewport.addEventListener('resize',resizeGame);
 </script>
 </body></html>
