@@ -15,7 +15,7 @@
 #controls{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + clamp(12px,2.5vh,24px));display:flex;justify-content:space-between;align-items:end;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right));pointer-events:none;z-index:5}
 #stick{width:clamp(104px,28vw,136px);height:clamp(104px,28vw,136px);border-radius:50%;background:#ffffff20;border:2px solid #ffffff55;position:relative;pointer-events:auto;touch-action:none}
 #knob{width:46px;height:46px;border-radius:50%;background:#eaf5ffcc;position:absolute;left:calc(50% - 23px);top:calc(50% - 23px);box-shadow:0 2px 10px #0008}
-#actions{display:flex;align-items:center;gap:10px;pointer-events:auto}#jump{width:76px;height:76px;border:0;border-radius:50%;background:#f5b942e8;color:#1b2630;font-weight:800;font-size:14px;pointer-events:auto;touch-action:none}#use{width:64px;height:64px;border:1px solid #ffffff66;border-radius:50%;background:#277d72e8;color:white;font-weight:800;font-size:11px;pointer-events:auto;touch-action:none}
+#actions{display:flex;align-items:center;gap:10px;pointer-events:auto}#crouch{width:54px;height:54px;border:1px solid #ffffff66;border-radius:50%;background:#526b8be8;color:white;font-weight:800;font-size:10px}#inventory{position:fixed;right:10px;top:108px;z-index:4;background:#101a24cc;border:1px solid #ffffff30;border-radius:10px;padding:9px 12px;font-size:12px;pointer-events:none}#actionHint{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#101a24dd;padding:7px 12px;border-radius:9px;font-size:12px;display:none;z-index:6}#jump{width:76px;height:76px;border:0;border-radius:50%;background:#f5b942e8;color:#1b2630;font-weight:800;font-size:14px;pointer-events:auto;touch-action:none}#use{width:64px;height:64px;border:1px solid #ffffff66;border-radius:50%;background:#277d72e8;color:white;font-weight:800;font-size:11px;pointer-events:auto;touch-action:none}
 #namebox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:10;background:#101a24ee;border:1px solid #ffffff33;padding:20px;border-radius:16px;width:min(86vw,320px);text-align:center}
 #namebox input{width:100%;padding:12px;border-radius:9px;border:1px solid #789;background:#172633;color:white;font-size:16px;margin:12px 0}
 #namebox button{padding:12px 18px;border:0;border-radius:9px;background:#55c2a3;color:#10231e;font-weight:800;width:100%}
@@ -28,8 +28,8 @@
 <div id="game"></div>
 <div id="top"><div class="panel"><b>OPEN WORLD</b><br><span id="status">Bağlanıyor…</span></div><div class="panel">Oyuncu: <span id="count">1</span></div></div>
 <div id="help">Sol joystick ile yürü • Ekranı sürükle veya fareyle kamerayı çevir</div>
-<div id="controls"><div id="stick"><div id="knob"></div></div><div id="actions"><button id="use">ETKİLEŞ</button><button id="jump">ZIPLA</button></div></div>
-<div id="namebox"><b>Dünyaya katıl</b><div id="tip">Oyuncu adını seç ve çevrimiçi dünyaya gir.</div><input id="playername" maxlength="20" placeholder="Oyuncu adın" value="Gezgin"><button id="join">OYUNA KATIL</button></div>
+<div id="controls"><div id="stick"><div id="knob"></div></div><div id="actions"><button id="crouch">EĞİL</button><button id="use">AL / ETKİLEŞ</button><button id="jump">ZIPLA</button></div></div>
+<div id="inventory"><b>ÇANTA</b><div id="inventoryList">Boş</div></div><div id="actionHint"></div><div id="namebox"><b>Dünyaya katıl</b><div id="tip">Oyuncu adını seç ve çevrimiçi dünyaya gir.</div><input id="playername" maxlength="20" placeholder="Oyuncu adın" value="Gezgin"><button id="join">OYUNA KATIL</button></div>
 <script type="module">
 import * as THREE from 'three';
 const root=document.querySelector('#game');
@@ -89,6 +89,17 @@ function addWorldProp(type,x,z){
  g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);interactables.push({group:g,type,used:false});return g;
 }
 
+
+function addPickup(type,x,z){
+ const g=new THREE.Group(),base=mat(type==='medkit'?0xe8e8df:(type==='backpack'?0x385344:0x9b5938)),metal=mat(0x343b42,.45,.65);
+ if(type==='backpack'){const b=new THREE.Mesh(new THREE.BoxGeometry(.52,.62,.28),base);b.position.y=.36;g.add(b);for(const xx of [-.22,.22]){const strap=new THREE.Mesh(new THREE.BoxGeometry(.07,.56,.09),metal);strap.position.set(xx,.37,-.16);g.add(strap);}}
+ else if(type==='toolbox'){const b=new THREE.Mesh(new THREE.BoxGeometry(.65,.34,.38),base);b.position.y=.2;g.add(b);const lid=new THREE.Mesh(new THREE.BoxGeometry(.67,.08,.4),metal);lid.position.y=.42;g.add(lid);}
+ else if(type==='medkit'){const b=new THREE.Mesh(new THREE.BoxGeometry(.48,.3,.34),base);b.position.y=.17;g.add(b);const v=new THREE.Mesh(new THREE.BoxGeometry(.09,.22,.03),mat(0xc83e38));v.position.set(0,.18,.18);g.add(v);const h=new THREE.Mesh(new THREE.BoxGeometry(.23,.08,.03),mat(0xc83e38));h.position.set(0,.18,.18);g.add(h);}
+ else{const b=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,.48,12),mat(0x6c9baf,.35));b.position.y=.25;g.add(b);}
+ g.position.set(x,0,z);g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(g);interactables.push({group:g,type,portable:true,label:({backpack:'Sırt çantası',toolbox:'Alet çantası',medkit:'İlk yardım çantası',bottle:'Matara'})[type]});
+}
+addPickup('backpack',-3,-5);addPickup('toolbox',4,-7);addPickup('medkit',9,-13);addPickup('bottle',-12,-10);
+
 for(let i=0;i<145;i++){const x=(rng(i+10)-.5)*250,z=(rng(i+300)-.5)*250;if(Math.hypot(x,z)<14)continue;addTree(x,z,i+5,i%4===0?1:0);if(i%3===0)addRock(x+1.7,z+1.2,i+80);if(i%4===0)addBush(x-1.5,z+.8,i+150);}
 for(let i=0;i<38;i++){const x=(rng(i+500)-.5)*230,z=(rng(i+800)-.5)*230;if(Math.hypot(x,z)>24)addBush(x,z,i+400);}
 addCabin(-23,-28);addCabin(31,22);
@@ -124,7 +135,13 @@ function makePlayer(color=0x2878ff){
  mesh(g,new THREE.BoxGeometry(.19,.035,.025),shoes,[0,.84,.235]);
  g.userData.limbs={legs,arms,phase:Math.random()*6.28};scene.add(g);return g;
 }
-const me=makePlayer(0x247bdb);const others=new Map();let myId=null,socket=null,connected=false;
+const me=makePlayer(0x247bdb);
+const inventory=[];let carried=null,crouching=false,sitting=false;
+const inventoryList=document.querySelector('#inventoryList'),actionHint=document.querySelector('#actionHint');
+function hint(t){actionHint.textContent=t;actionHint.style.display='block';clearTimeout(hint.timer);hint.timer=setTimeout(()=>actionHint.style.display='none',1700);}
+function refreshInventory(){inventoryList.textContent=inventory.length?inventory.join(' • '):'Boş';}
+function dropItem(){if(!carried)return;scene.attach(carried.group);carried.group.position.set(x+Math.sin(yaw),0,z+Math.cos(yaw));interactables.push(carried);carried=null;hint('Eşya bırakıldı');}
+const others=new Map();let myId=null,socket=null,connected=false;
 const remoteCount=document.querySelector('#count'),status=document.querySelector('#status');
 function updateCount(){remoteCount.textContent=String(others.size+1)}
 function wsUrl(){return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'}
@@ -139,20 +156,27 @@ document.querySelector('#jump').addEventListener('pointerdown',()=>{if(onGround)
 let lookId=null,lastX=0,lastY=0;renderer.domElement.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.target!==renderer.domElement)return;lookId=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(lookId)});renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerId===lookId){yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.08,Math.min(.78,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY}});renderer.domElement.addEventListener('pointerup',()=>lookId=null);
 document.querySelector('#join').onclick=()=>{const name=document.querySelector('#playername').value.trim()||'Gezgin';document.querySelector('#namebox').style.display='none';connect(name)};
 function collides(nx,nz){for(const o of solidObstacles){const cx=Math.max(o.x-o.hx,Math.min(nx,o.x+o.hx)),cz=Math.max(o.z-o.hz,Math.min(nz,o.z+o.hz));if((nx-cx)**2+(nz-cz)**2<.48**2)return true;}return false;}
-function interact(){let best=null,dist=2.8;for(const item of interactables){const d=Math.hypot(item.group.position.x-x,item.group.position.z-z);if(d<dist){best=item;dist=d;}}if(best){best.used=!best.used;best.group.rotation.y+=Math.PI/4;status.textContent=best.used?'Eşya incelendi: '+best.type:'Çevrimiçi';}}
-addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)interact();});document.querySelector('#use').addEventListener('pointerdown',interact);
+function interact(){
+ if(carried){dropItem();return;}
+ let best=null,dist=3.1;for(const item of interactables){const d=Math.hypot(item.group.position.x-x,item.group.position.z-z);if(d<dist){best=item;dist=d;}}
+ if(!best){hint('Yakında eşya yok');return;}
+ if(best.portable){scene.remove(best.group);inventory.push(best.label);refreshInventory();const hand=me.userData.limbs.arms[1].lower;hand.add(best.group);best.group.position.set(.05,-.38,.04);best.group.rotation.set(0,0,Math.PI/2);carried=best;hint(best.label+' alındı');}
+ else if(best.type==='bench'){sitting=!sitting;crouching=false;hint(sitting?'Oturuyorsun':'Ayağa kalktın');}
+ else{best.used=!best.used;best.group.rotation.y+=Math.PI/4;hint(best.type+' ile etkileşim');}
+}
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)interact();});document.querySelector('#use').addEventListener('pointerdown',interact);document.querySelector('#crouch').addEventListener('pointerdown',()=>{if(!sitting)crouching=!crouching;hint(crouching?'Eğilme':'Normal duruş');});
 let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
  const joyForward=-joyY;let forward=joyForward+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=-joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
- const desiredX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*5.6,desiredZ=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*5.6;
+ const moveSpeed=sitting?0:(crouching?2.0:(keys.shift?8.2:5.6));const desiredX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed,desiredZ=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
  const blend=1-Math.exp(-(len>.05?13:8)*dt);vx+=(desiredX-vx)*blend;vz+=(desiredZ-vz)*blend;
  const nx=x+vx*dt,nz=z+vz*dt;if(!collides(nx,z))x=nx;else vx=0;if(!collides(x,nz))z=nz;else vz=0;
- const moving=Math.hypot(vx,vz)>.18;me.position.set(x,me.position.y,z);if(moving)me.rotation.y=Math.atan2(vx,vz);
+ const moving=Math.hypot(vx,vz)>.18;me.position.set(x,me.position.y,z);if(sitting){me.position.y=0;me.rotation.y=yaw;vx*=.75;vz*=.75;}else if(moving)me.rotation.y=Math.atan2(vx,vz);
  vy-=18*dt;me.position.y+=vy*dt;if(me.position.y<0){me.position.y=0;vy=0;onGround=true}
  const speed=Math.min(1,Math.hypot(vx,vz)/5.6);walkPhase+=dt*(5+speed*8);const limbs=me.userData.limbs;if(limbs){for(let i=0;i<2;i++){const swing=Math.sin(walkPhase)*.62*speed;limbs.legs[i].upper.rotation.x=(i===0?1:-1)*swing;limbs.legs[i].lower.rotation.x=Math.max(0,-Math.sin(walkPhase+(i===0?0:Math.PI)))*.65*speed;limbs.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.72;limbs.arms[i].lower.rotation.x=-.12+Math.max(0,Math.sin(walkPhase+(i===0?0:Math.PI)))*.28*speed;}}
  for(const o of others.values()){o.group.position.lerp(o.target,Math.min(1,dt*10));const rl=o.group.userData.limbs;if(rl){rl.phase+=dt*(5+speed*5);for(let i=0;i<2;i++){const swing=Math.sin(rl.phase)*.35*speed;rl.legs[i].upper.rotation.x=(i===0?1:-1)*swing;rl.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.7;}}}
  const target=new THREE.Vector3(x+Math.sin(yaw)*-8,3.4+pitch*3,z+Math.cos(yaw)*-8);camera.position.lerp(target,1-Math.exp(-8*dt));camera.lookAt(x,1.05+me.position.y,z);
  if(connected&&socket?.readyState===1&&t-lastSend>80){socket.send(JSON.stringify({type:'move',x,y:me.position.y,z}));lastSend=t}
- renderer.render(scene,camera);adaptResolution(t)}
+ me.scale.y=crouching?.78:1;renderer.render(scene,camera);adaptResolution(t)}
 let fpsFrames=0,fpsStart=performance.now();function adaptResolution(now){fpsFrames++;if(now-fpsStart>=2500){const fps=fpsFrames*1000/(now-fpsStart);if(fps<38&&renderScale>1){renderScale=Math.max(1,renderScale-.15);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false);}else if(fps>56&&renderScale<(isMobile?1.8:2)){renderScale=Math.min(isMobile?1.8:2,renderScale+.1);renderer.setPixelRatio(renderScale);renderer.setSize(innerWidth,innerHeight,false);}fpsFrames=0;fpsStart=now;}}
 requestAnimationFrame(animate);function resizeGame(){const w=innerWidth,h=innerHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}addEventListener('resize',resizeGame);addEventListener('orientationchange',()=>setTimeout(resizeGame,180));if(window.visualViewport)visualViewport.addEventListener('resize',resizeGame);
 </script>
