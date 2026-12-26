@@ -5,7 +5,7 @@ var local_player: CharacterBody3D
 var remote_players: Dictionary = {}
 var network := WebSocketPeer.new()
 var player_id := ""
-var server_url := "wss://YOUR-RENDER-SERVICE.onrender.com/ws"
+var server_url := "wss://open-world-online-server.onrender.com/ws"
 var connected := false
 var send_timer := 0.0
 
@@ -40,9 +40,6 @@ func _create_camera() -> void:
     local_player.add_child(camera)
 
 func _connect_server() -> void:
-    if server_url.contains("YOUR-RENDER-SERVICE"):
-        print("Deploy the server and set server_url in world.gd.")
-        return
     var error := network.connect_to_url(server_url)
     if error != OK:
         push_warning("Could not connect to multiplayer server: %s" % error)
