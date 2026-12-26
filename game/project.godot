@@ -1,0 +1,15 @@
+; Open World Online - Godot 4 project
+config_version=5
+
+[application]
+config/name="Open World Online"
+run/main_scene="res://main.tscn"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+
+[rendering]
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
