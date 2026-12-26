@@ -34,7 +34,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const gltfLoader = new GLTFLoader();
-const MODEL = { human:'https://mint.gg/free-3d-models/download/realistic-man.glb', pine:'https://cdn.3dassets.dev/assets/38716/v1/model.glb', oak:'https://cdn.3dassets.dev/assets/38718/v1/model.glb', sapling:'https://cdn.3dassets.dev/assets/38717/v1/model.glb' };
+const MODEL = { human:'https://mint.gg/free-3d-models/download/realistic-man.glb', pine:'https://cdn.3dassets.dev/assets/38716/v1/model.glb', oak:'https://cdn.3dassets.dev/assets/38718/v1/model.glb', sapling:'https://cdn.3dassets.dev/assets/38717/v1/model.glb', rock:'https://cdn.3dassets.dev/assets/38756/v1/model.glb' };
 function loadModel(url){return new Promise((resolve,reject)=>gltfLoader.load(url,g=>resolve(g.scene),undefined,reject));}
 const root=document.querySelector('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc7e8);scene.fog=new THREE.Fog(0x8bc7e8,45,150);
@@ -47,13 +47,14 @@ const ground=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.MeshLambe
 const grid=new THREE.GridHelper(300,60,0x477f49,0x4e8b50);grid.position.y=-.06;scene.add(grid);
 const mat=(c)=>new THREE.MeshLambertMaterial({color:c});
 const treeTemplates=[];
-Promise.all([MODEL.pine,MODEL.oak,MODEL.sapling].map(loadModel)).then(models=>{
+Promise.all([MODEL.pine,MODEL.oak,MODEL.sapling,MODEL.rock].map(loadModel)).then(models=>{
  models.forEach((m,i)=>{m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;if(o.material){o.material=Array.isArray(o.material)?o.material.map(x=>x.clone()):o.material.clone();}}});treeTemplates.push(m);});
- for(let i=0;i<105;i++){const x=(Math.sin(i*91.7)*.5+.5)*240-120,z=(Math.cos(i*43.1)*.5+.5)*240-120;if(Math.hypot(x,z)<15)continue;const base=treeTemplates[i%treeTemplates.length].clone(true);base.position.set(x,0,z);const s=.78+Math.random()*.5;base.scale.setScalar(s);base.rotation.y=Math.random()*Math.PI*2;scene.add(base);}
+ const trees=treeTemplates.slice(0,3),rocks=treeTemplates[3];for(let i=0;i<105;i++){const x=(Math.sin(i*91.7)*.5+.5)*240-120,z=(Math.cos(i*43.1)*.5+.5)*240-120;if(Math.hypot(x,z)<15)continue;const base=trees[i%trees.length].clone(true);base.position.set(x,0,z);const s=.78+Math.random()*.5;base.scale.setScalar(s);base.rotation.y=Math.random()*Math.PI*2;scene.add(base);if(i%3===0){const b=rocks.clone(true);b.position.set(x+2,0,z+1.5);b.scale.setScalar(.7+Math.random()*.8);scene.add(b);}}
 }).catch(err=>console.warn('Nature models could not load',err));
 let humanTemplate=null;
-loadModel(MODEL.human).then(model=>{humanTemplate=model;humanTemplate.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=true;}});}).catch(err=>console.warn('Human model could not load',err));
-function makePlayer(color=0x2878ff){const g=new THREE.Group();const fallback=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.78,4,8),mat(color));body.position.y=.82;fallback.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.23,10,8),mat(0xffd1a4));head.position.y=1.48;fallback.add(head);g.add(fallback);if(humanTemplate){g.remove(fallback);const human=humanTemplate.clone(true);const box=new THREE.Box3().setFromObject(human);const size=box.getSize(new THREE.Vector3());human.scale.setScalar(1.78/Math.max(size.y,.001));human.position.y=-box.min.y*human.scale.y;g.add(human);}else{g.userData.fallback=fallback;}scene.add(g);return g}
+loadModel(MODEL.human).then(model=>{humanTemplate=model;humanTemplate.traverse(o=>{if(o.isMesh){o.castShadow=false;o.frustumCulled=true;}});scene.children.filter(g=>g.userData.isPlayer).forEach(applyHuman);}).catch(err=>console.warn('Human model could not load',err));
+function applyHuman(g){if(!humanTemplate||g.userData.hasHuman)return;const fallback=g.userData.fallback;if(fallback)g.remove(fallback);const human=humanTemplate.clone(true);const box=new THREE.Box3().setFromObject(human);const size=box.getSize(new THREE.Vector3());const scale=1.78/Math.max(size.y,.001);human.scale.setScalar(scale);human.position.y=-box.min.y*scale;g.add(human);g.userData.hasHuman=true;}
+function makePlayer(color=0x2878ff){const g=new THREE.Group();g.userData.isPlayer=true;const fallback=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.78,4,8),mat(color));body.position.y=.82;fallback.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.23,10,8),mat(0xffd1a4));head.position.y=1.48;fallback.add(head);g.add(fallback);g.userData.fallback=fallback;scene.add(g);if(humanTemplate)applyHuman(g);return g}
 const me=makePlayer(0x247bdb);const others=new Map();let myId=null,socket=null,connected=false;
 const remoteCount=document.querySelector('#count'),status=document.querySelector('#status');
 function updateCount(){remoteCount.textContent=String(others.size+1)}
