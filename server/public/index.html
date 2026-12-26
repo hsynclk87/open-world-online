@@ -142,7 +142,7 @@ function collides(nx,nz){for(const o of solidObstacles){const cx=Math.max(o.x-o.
 function interact(){let best=null,dist=2.8;for(const item of interactables){const d=Math.hypot(item.group.position.x-x,item.group.position.z-z);if(d<dist){best=item;dist=d;}}if(best){best.used=!best.used;best.group.rotation.y+=Math.PI/4;status.textContent=best.used?'Eşya incelendi: '+best.type:'Çevrimiçi';}}
 addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat)interact();});document.querySelector('#use').addEventListener('pointerdown',interact);
 let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
- const joyForward=-joyY;let forward=joyForward+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
+ const joyForward=-joyY;let forward=joyForward+(keys.w||keys.arrowup?1:0)+(keys.s||keys.arrowdown?-1:0),side=-joyX+(keys.d||keys.arrowright?1:0)+(keys.a||keys.arrowleft?-1:0);let len=Math.hypot(forward,side);if(len>1){forward/=len;side/=len}
  const desiredX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*5.6,desiredZ=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*5.6;
  const blend=1-Math.exp(-(len>.05?13:8)*dt);vx+=(desiredX-vx)*blend;vz+=(desiredZ-vz)*blend;
  const nx=x+vx*dt,nz=z+vz*dt;if(!collides(nx,z))x=nx;else vx=0;if(!collides(x,nz))z=nz;else vz=0;
