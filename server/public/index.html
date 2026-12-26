@@ -32,6 +32,8 @@
 <div id="inventory"><b>ÇANTA</b><div id="inventoryList">Boş</div></div><div id="actionHint"></div><div id="namebox"><b>Dünyaya katıl</b><div id="tip">Oyuncu adını seç ve çevrimiçi dünyaya gir.</div><input id="playername" maxlength="20" placeholder="Oyuncu adın" value="Gezgin"><button id="join">OYUNA KATIL</button></div>
 <script type="module">
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js';
 const root=document.querySelector('#game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc7e8);scene.fog=new THREE.Fog(0x8bc7e8,45,150);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,300);
@@ -136,6 +138,34 @@ function makePlayer(color=0x2878ff){
  g.userData.limbs={legs,arms,phase:Math.random()*6.28};scene.add(g);return g;
 }
 const me=makePlayer(0x247bdb);
+// Optional rigged survivor model: place the licensed GLB at this public path.
+// If the file is absent or invalid, the existing procedural character remains active.
+let characterTemplate=null;
+const characterLoader=new GLTFLoader();
+const characterMixers=new Map();
+function installRiggedCharacter(target){
+ if(!characterTemplate||!target)return;
+ const model=cloneSkeleton(characterTemplate.scene);
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.side=THREE.FrontSide;}}});
+ const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+ if(!Number.isFinite(size.y)||size.y<0.5)return;
+ const scale=1.78/size.y;model.scale.setScalar(scale);model.position.y=-bounds.min.y*scale;
+ target.clear();target.add(model);target.userData.limbs=null;target.userData.rigged=true;
+ const mixer=new THREE.AnimationMixer(model);const actions={};
+ for(const clip of characterTemplate.animations){const key=clip.name.toLowerCase().replace(/[^a-z]/g,'');actions[key]=mixer.clipAction(clip);}
+ target.userData.animation={mixer,actions,current:null};characterMixers.set(target,mixer);
+}
+characterLoader.load('/assets/characters/player.glb',gltf=>{
+ characterTemplate=gltf;installRiggedCharacter(me);for(const remote of others.values())installRiggedCharacter(remote.group);
+},undefined,error=>{console.info('Rigged survivor GLB not installed; using built-in fallback character.',error?.message||error);});
+function playCharacterAnimation(group,state){
+ const rig=group?.userData?.animation;if(!rig)return;
+ const keys=Object.keys(rig.actions);const aliases={idle:['idle','breathing','stand'],walk:['walk','walking'],run:['run','running','jog'],sprint:['sprint','fast run'],crouch:['crouch','crouching','sneak'],sit:['sit','sitting']};
+ const candidates=aliases[state]||aliases.idle;const key=keys.find(k=>candidates.some(a=>k.includes(a.replace(/[^a-z]/g,''))));
+ const next=key?rig.actions[key]:null;if(!next||rig.current===next)return;
+ next.reset().fadeIn(.22).play();if(rig.current)rig.current.fadeOut(.22);rig.current=next;
+}
+
 const inventory=[];let carried=null,crouching=false,sitting=false,sprintHeld=false;
 const inventoryList=document.querySelector('#inventoryList'),actionHint=document.querySelector('#actionHint');
 function hint(t){actionHint.textContent=t;actionHint.style.display='block';clearTimeout(hint.timer);hint.timer=setTimeout(()=>actionHint.style.display='none',1700);}
@@ -146,7 +176,7 @@ const remoteCount=document.querySelector('#count'),status=document.querySelector
 function updateCount(){remoteCount.textContent=String(others.size+1)}
 function wsUrl(){return (location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws'}
 function connect(name){socket=new WebSocket(wsUrl());socket.onopen=()=>{connected=true;status.textContent='Çevrimiçi';socket.send(JSON.stringify({type:'set_name',name}))};socket.onclose=()=>{connected=false;status.textContent='Bağlantı kesildi'};socket.onerror=()=>status.textContent='Sunucuya bağlanılamadı';socket.onmessage=(ev)=>{const m=JSON.parse(ev.data);if(m.type==='welcome'){myId=m.id;m.players.forEach(p=>{if(p.id!==myId)addRemote(p)});updateCount()}if(m.type==='player_joined')addRemote(m.player);if(m.type==='player_moved'){if(m.player.id!==myId){const o=others.get(m.player.id);if(o){o.target.set(m.player.x,m.player.y,m.player.z);o.name=m.player.name}}}if(m.type==='player_left'){const o=others.get(m.id);if(o){scene.remove(o.group);others.delete(m.id);updateCount()}}}}
-function addRemote(p){if(others.has(p.id))return;const group=makePlayer(0xe0a13a);group.position.set(p.x,p.y,p.z);others.set(p.id,{group,name:p.name,target:new THREE.Vector3(p.x,p.y,p.z)});updateCount()}
+function addRemote(p){if(others.has(p.id))return;const group=makePlayer(0xe0a13a);group.position.set(p.x,p.y,p.z);others.set(p.id,{group,name:p.name,target:new THREE.Vector3(p.x,p.y,p.z)});if(characterTemplate)installRiggedCharacter(group);updateCount()}
 let x=0,z=0,vy=0,onGround=true,yaw=0,pitch=.25;let vx=0,vz=0,walkPhase=0;
 const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const stick=document.querySelector('#stick'),knob=document.querySelector('#knob');let stickId=null,joyX=0,joyY=0;
@@ -170,10 +200,12 @@ let lastSend=0;function animate(t){requestAnimationFrame(animate);const dt=Math.
  const moveSpeed=sitting?0:(crouching?2.0:((keys.shift||sprintHeld)?8.2:5.6));const desiredX=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed,desiredZ=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
  const blend=1-Math.exp(-(len>.05?13:8)*dt);vx+=(desiredX-vx)*blend;vz+=(desiredZ-vz)*blend;
  const nx=x+vx*dt,nz=z+vz*dt;if(!collides(nx,z))x=nx;else vx=0;if(!collides(x,nz))z=nz;else vz=0;
- const moving=Math.hypot(vx,vz)>.18;me.position.set(x,me.position.y,z);if(sitting){me.position.y=0;me.rotation.y=yaw;vx*=.75;vz*=.75;}else if(moving)me.rotation.y=Math.atan2(vx,vz);
+ const moving=Math.hypot(vx,vz)>.18;me.position.set(x,me.position.y,z);
+ playCharacterAnimation(me,sitting?'sit':(crouching?'crouch':(!moving?'idle':(sprintHeld||keys.shift?'sprint':(Math.hypot(vx,vz)>6.2?'run':'walk')))));if(sitting){me.position.y=0;me.rotation.y=yaw;vx*=.75;vz*=.75;}else if(moving)me.rotation.y=Math.atan2(vx,vz);
  vy-=18*dt;me.position.y+=vy*dt;if(me.position.y<0){me.position.y=0;vy=0;onGround=true}
  const speed=Math.min(1,Math.hypot(vx,vz)/5.6);walkPhase+=dt*(5+speed*8);const limbs=me.userData.limbs;if(limbs){for(let i=0;i<2;i++){const swing=Math.sin(walkPhase)*.62*speed;limbs.legs[i].upper.rotation.x=(i===0?1:-1)*swing;limbs.legs[i].lower.rotation.x=Math.max(0,-Math.sin(walkPhase+(i===0?0:Math.PI)))*.65*speed;limbs.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.72;limbs.arms[i].lower.rotation.x=-.12+Math.max(0,Math.sin(walkPhase+(i===0?0:Math.PI)))*.28*speed;}}
- for(const o of others.values()){o.group.position.lerp(o.target,Math.min(1,dt*10));const rl=o.group.userData.limbs;if(rl){rl.phase+=dt*(5+speed*5);for(let i=0;i<2;i++){const swing=Math.sin(rl.phase)*.35*speed;rl.legs[i].upper.rotation.x=(i===0?1:-1)*swing;rl.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.7;}}}
+ for(const o of others.values()){const oldPos=o.group.position.clone();o.group.position.lerp(o.target,Math.min(1,dt*10));const remoteMoving=oldPos.distanceTo(o.group.position)>.006;playCharacterAnimation(o.group,remoteMoving?'walk':'idle');const rl=o.group.userData.limbs;if(rl){rl.phase+=dt*(5+speed*5);for(let i=0;i<2;i++){const swing=Math.sin(rl.phase)*.35*speed;rl.legs[i].upper.rotation.x=(i===0?1:-1)*swing;rl.arms[i].upper.rotation.x=-(i===0?1:-1)*swing*.7;}}}
+ for(const mixer of characterMixers.values())mixer.update(dt);
  const target=new THREE.Vector3(x+Math.sin(yaw)*-8,3.4+pitch*3,z+Math.cos(yaw)*-8);camera.position.lerp(target,1-Math.exp(-8*dt));camera.lookAt(x,1.05+me.position.y,z);
  if(connected&&socket?.readyState===1&&t-lastSend>80){socket.send(JSON.stringify({type:'move',x,y:me.position.y,z}));lastSend=t}
  me.scale.y=crouching?.78:1;renderer.render(scene,camera);adaptResolution(t)}
