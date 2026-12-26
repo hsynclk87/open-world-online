@@ -2,9 +2,11 @@ const express = require("express");
 const http = require("http");
 const { WebSocketServer, WebSocket } = require("ws");
 const crypto = require("crypto");
+const path = require("path");
 
 const app = express();
-app.get("/", (_req, res) => res.json({ name: "Open World Online", status: "ok" }));
+app.use(express.static(path.join(__dirname, "public")));
+app.get("/api", (_req, res) => res.json({ name: "Open World Online", status: "ok" }));
 app.get("/health", (_req, res) => res.json({ status: "healthy", players: players.size }));
 
 const server = http.createServer(app);
